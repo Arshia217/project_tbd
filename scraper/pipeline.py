@@ -29,7 +29,11 @@ def fetchimage(url):
 
     except requests.exceptions.Timeout: #took too long
         print(f"times up for {url}")
-        return None
+        return "TIMEOUT"
+
+    except requests.exceptions.ConnectionError as e:
+        print(f"connection error for {url}")
+        return "CONNECTION_ERROR"
 
     except requests.exceptions.RequestException as e: #network issues
         print(f"error, request failed for {url}: {e}")
@@ -56,7 +60,11 @@ def findimg(base_url):
 
         imagedata = fetchimage(imageurl)
 
-        if imagedata:
+        if imagedata == "CONNECTION_ERROR":
+            print(f"Host seems unreachable, skipping remaining paths for {base_url}")
+            break
+
+        if imagedata and imagedata != "TIMEOUT":
             print(f"woah found! {imageurl}")
             return imagedata
 
@@ -95,9 +103,9 @@ def runpipe():
         for row in reader:
             try:
                 process(
-                    row["uid"],
-                    row["name"],
-                    row["website_url"]
+                    row["uid"].strip(),
+                    row["name"].strip(),
+                    row["website_url"].strip()
                 )
             except Exception as e:
                 # don’t crash entire pipeline if one row fails
