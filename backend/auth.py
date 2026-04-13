@@ -20,39 +20,41 @@ class LoginRequest(BaseModel):
 
 @router.post("/login")
 def login(request: LoginRequest, response: Response):
-    # Fetch all stored profile images from MongoDB
-    db_images_dict = get_all_profile_images()
+    """
+    Handles webcam login requests. Fetches profile images, compares the current feed, 
+    and issues a secure session token on success.
+    """
+    dbimages = get_all_profile_images()
     
     # Process login attempts through the black-box
-    login_image_data = request.image_data
+    logindata = request.image_data
     
     # Extract just the base64 part if it contains a data URI prefix
-    if "," in login_image_data:
-        login_image_data = login_image_data.split(",", 1)[1]
+    if "," in logindata:
+        logindata = logindata.split(",", 1)[1]
         
-    matched_uid = find_closest_match(login_image_data, db_images_dict)
+    matchedid = find_closest_match(logindata, dbimages)
     
-    if not matched_uid:
+    if not matchedid:
         raise HTTPException(status_code=401, detail="Authentication failed. No match found.")
         
-    # Cross-reference with MySQL
-    if not check_user_exists(matched_uid):
-        # User might have image in Mongo but no entry in SQL
+    # Cross-reference with MySQL to confirm user exists and is active
+    if not check_user_exists(matchedid):
         raise HTTPException(status_code=401, detail="User verified but not found in relational database.")
         
-    # Establish session
-    token = create_session(matched_uid)
+    # Establish local secure session
+    sessiontoken = create_session(matchedid)
     
-    # Mark online
-    set_user_online(matched_uid)
+    # Update relational tracking stats
+    set_user_online(matchedid)
     
-    # Set the session token in an HTTP-only cookie
+    # Set the session token in an HTTP-only cookie to prevent XSS exfiltration
     response.set_cookie(
-        key="session_token",
-        value=token,
+        key="sessiontoken",
+        value=sessiontoken,
         httponly=True,
-        max_age=86400, # 1 day
+        max_age=86400, # 1 day duration
         samesite="lax"
     )
     
-    return {"message": "Login successful", "uid": matched_uid}
+    return {"message": "Login successful", "uid": matchedid}

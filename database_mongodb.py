@@ -13,12 +13,12 @@ client = MongoClient(MONGO_URI)
 db = client["game_assets"]
 collection = db["profile_images"]
 
-def upsertimage(uid, image_bytes):
+def upsertimage(uid, imagebytes):
     collection.update_one(
         {"uid": uid},
         {
             "$set": {
-                "image": Binary(image_bytes)
+                "image": Binary(imagebytes)
             }
         },
         upsert=True
@@ -30,10 +30,10 @@ def get_all_profile_images():
     Returns a dictionary mapping {uid: image_bytes}.
     """
     cursor = collection.find({}, {"uid": 1, "image": 1, "_id": 0})
-    db_images_dict = {}
+    dbimages = {}
     for doc in cursor:
         uid = doc.get("uid")
-        image_bin = doc.get("image")
-        if uid and image_bin:
-            db_images_dict[uid] = image_bin
-    return db_images_dict
+        imagebin = doc.get("image")
+        if uid and imagebin:
+            dbimages[uid] = imagebin
+    return dbimages
