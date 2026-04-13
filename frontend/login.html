@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biometric Gateway Login</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="login-container">
+        <h1>Welcome Back</h1>
+        <p class="subtitle">Please position your face to log in.</p>
+        
+        <div class="video-wrapper">
+            <video id="webcam" autoplay playsinline></video>
+            <!-- Hidden canvas for capturing the frame -->
+            <canvas id="snapshot" style="display: none;"></canvas>
+            
+            <!-- Scanning overlay animation container -->
+            <div id="scan-overlay" class="scan-line-hidden"></div>
+        </div>
+        
+        <div id="status-message">Waiting for camera...</div>
+
+        <button id="login-btn" disabled>Scan Face</button>
+    </div>
+
+    <script src="login.js"></script>
+</body>
+</html>

@@ -23,3 +23,17 @@ def upsertimage(uid, image_bytes):
         },
         upsert=True
     )
+
+def get_all_profile_images():
+    """
+    Fetches all stored profile images from MongoDB into memory.
+    Returns a dictionary mapping {uid: image_bytes}.
+    """
+    cursor = collection.find({}, {"uid": 1, "image": 1, "_id": 0})
+    db_images_dict = {}
+    for doc in cursor:
+        uid = doc.get("uid")
+        image_bin = doc.get("image")
+        if uid and image_bin:
+            db_images_dict[uid] = image_bin
+    return db_images_dict

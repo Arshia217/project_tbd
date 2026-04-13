@@ -29,6 +29,25 @@ def insertuser(uid, name):
     cursor.close()
     conn.close()
 
+def check_user_exists(uid):
+    conn = getconnection()
+    cursor = conn.cursor()
+    query = "SELECT 1 FROM users WHERE uid = %s"
+    cursor.execute(query, (uid,))
+    exists = cursor.fetchone() is not None
+    cursor.close()
+    conn.close()
+    return exists
+
+def set_user_online(uid):
+    conn = getconnection()
+    cursor = conn.cursor()
+    query = "UPDATE users SET is_online = TRUE, status = 'online', last_login = CURRENT_TIMESTAMP WHERE uid = %s"
+    cursor.execute(query, (uid,))
+    conn.commit()
+    cursor.close()
+    conn.close()
+
 def initdb():
     conn = getconnection()
     cursor = conn.cursor()
