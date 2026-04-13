@@ -13,7 +13,7 @@ client = MongoClient(MONGO_URI)
 db = client["game_assets"]
 collection = db["profile_images"]
 
-def upsert_image(uid, image_bytes):
+def upsertimage(uid, image_bytes):
     collection.update_one(
         {"uid": uid},
         {

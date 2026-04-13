@@ -3,90 +3,88 @@ import requests
 import os
 import sys
 
-# absolute path to project root
+#absolute path to project
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
-# add project root to Python path (so imports work)
+#add the proj root to python
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-# importing our database helper functions
-from database_sql import insert_user, init_db
-from database_mongodb import upsert_image
+from database_sql import insertuser, initdb
+from database_mongodb import upsertimage
 
-TIMEOUT = 5  # don’t let requests hang forever
+TIMEOUT = 6.7 #move on after a certain time
 
-
-def fetch_image(url):
-    # try to download the image from the given URL
+def fetchimage(url):
+    #try to download the image from the given URL
     try:
         response = requests.get(url, timeout=TIMEOUT)
 
         if response.status_code == 200:
-            return response.content  # raw image bytes
+            return response.content  #image bytes!
 
-        # server responded but image not found (like 404)
-        print(f"[WARN] {response.status_code} for {url}")
+        #the image just wasnt found lmao
+        print(f"warning! {response.status_code} for {url}")
         return None
 
-    except requests.exceptions.Timeout:
-        # request took too long
-        print(f"[ERROR] Timeout for {url}")
+    except requests.exceptions.Timeout: #took too long
+        print(f"times up for {url}")
         return None
 
-    except requests.exceptions.RequestException as e:
-        # some other network issue
-        print(f"[ERROR] Request failed for {url}: {e}")
+    except requests.exceptions.RequestException as e: #network issues
+        print(f"error, request failed for {url}: {e}")
         return None
 
 
-def find_profile_image(base_url):
+def findimg(base_url):
     # list of common places where profile pics might exist
     possible_paths = [
         "/images/pfp.jpg",
         "/images/pfp.png",
         "/images/pfp.jpeg",
+        "/image/pfp.jpg",
+        "/image/pfp.png",
+        "/image/pfp.jpeg",
         "/pfp.jpg",
         "/pfp.png",
         "/pfp.jpeg",
     ]
 
     for path in possible_paths:
-        image_url = base_url + path
-        print(f"Trying {image_url}")
+        imageurl = base_url + path
+        print(f"trying {imageurl}")
 
-        image_data = fetch_image(image_url)
+        imagedata = fetchimage(imageurl)
 
-        if image_data:
-            print(f"[FOUND] Image at {image_url}")
-            return image_data
+        if imagedata:
+            print(f"woah found! {imageurl}")
+            return imagedata
 
     # nothing worked
     return None
 
 
-def process_student(uid, name, base_url):
-    # prepend https if missing
+def process(uid, name, base_url):
+    #add https if missing
     if not base_url.startswith("http://") and not base_url.startswith("https://"):
         base_url = "https://" + base_url
 
-    print(f"\nProcessing {uid}...")
+    print(f"\nprocessing {uid}...") #probably will be for a very long time
 
-    # try multiple possible locations
-    image_data = find_profile_image(base_url)
-
+    #try multiple possible locations
+    imagedata = findimg(base_url)
     # always insert user metadata into MySQL
-    insert_user(uid, name)
+    insertuser(uid, name)
 
     # only store image if we actually got one
-    if image_data:
-        upsert_image(uid, image_data)
+    if imagedata:
+        upsertimage(uid, imagedata)
     else:
         print(f"[INFO] No profile image found for {uid}")
 
 
-def run_pipeline():
-    init_db()
+def runpipe():
+    initdb()
 
     # CSV path
     csv_path = os.path.join(ROOT_DIR, "batch_data.csv")
@@ -96,7 +94,7 @@ def run_pipeline():
 
         for row in reader:
             try:
-                process_student(
+                process(
                     row["uid"],
                     row["name"],
                     row["website_url"]
@@ -108,4 +106,4 @@ def run_pipeline():
 
 
 if __name__ == "__main__":
-    run_pipeline()
+    runpipe()

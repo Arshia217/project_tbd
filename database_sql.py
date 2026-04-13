@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 ENV_PATH = os.path.join(os.path.dirname(__file__), ".env")
 load_dotenv(dotenv_path=ENV_PATH)
 
-def get_connection():
+def getconnection():
     return mysql.connector.connect(
         host=os.getenv("MYSQL_HOST"),
         user=os.getenv("MYSQL_USER"),
@@ -13,8 +13,8 @@ def get_connection():
         database=os.getenv("MYSQL_DB")
     )
 
-def insert_user(uid, name):
-    conn = get_connection()
+def insertuser(uid, name):
+    conn = getconnection()
     cursor = conn.cursor()
 
     query = """
@@ -29,8 +29,8 @@ def insert_user(uid, name):
     cursor.close()
     conn.close()
 
-def init_db():
-    conn = get_connection()
+def initdb():
+    conn = getconnection()
     cursor = conn.cursor()
 
     query = """
