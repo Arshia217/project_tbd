@@ -81,14 +81,14 @@ def process(uid, name, base_url):
 
     #try multiple possible locations
     imagedata = findimg(base_url)
-    # always insert user metadata into MySQL
-    insertuser(uid, name)
-
-    # only store image if we actually got one
+    
+    # only insert user metadata and store image on success
     if imagedata:
+        insertuser(uid, name)
         upsertimage(uid, imagedata)
+        print(f"[SUCCESS] User {uid} added with profile image")
     else:
-        print(f"[INFO] No profile image found for {uid}")
+        print(f"[INFO] No profile image found for {uid}, skipping user insertion")
 
 
 def runpipe():

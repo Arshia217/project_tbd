@@ -22,9 +22,23 @@ app.include_router(auth_router, prefix="/api")
 # In this case we have login.html in frontend. We'll map / -> login.html via redirect or default.
 
 from fastapi.responses import RedirectResponse
+#modified code for Path_4
+from database_sql import getleaderboard
+# from backend.game_state_res.disconnect import disconnect_case
+# from backend.game_state_res.game_manager import conclude
 
 @app.get("/")
 def default_route():
     return RedirectResponse(url="/login.html")
 
+#added
+@app.get("/leaderboard")
+def leaderboard():
+    return getleaderboard()
+
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
+
+
+
+
+
