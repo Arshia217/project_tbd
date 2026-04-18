@@ -3,30 +3,79 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - Gateway</title>
+    <title>Arena - Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
     <style>
-        body {
-            background: linear-gradient(135deg, #0f172a, #1e293b);
-            height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            color: #f1f5f9;
-            font-family: 'Inter', sans-serif;
-            text-align: center;
-            margin: 0;
+        #lobby-view, #game-view { display: none; }
+        #lobby-view.active, #game-view.active { display: block; }
+
+        .user-grid { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+        .user-card {
+            background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+            padding: 1rem 1.4rem; cursor: pointer; transition: border-color 0.2s;
+            min-width: 160px;
         }
-        h1 {
-            color: #10b981; /* success green */
-            margin-bottom: 1rem;
+        .user-card:hover { border-color: #10b981; }
+        .user-card .uname { font-weight: 600; color: #f1f5f9; }
+        .user-card .uelo { font-size: 0.85rem; color: #94a3b8; }
+
+        #challenge-banner {
+            display: none; position: fixed; top: 1.5rem; left: 50%; transform: translateX(-50%);
+            background: #0f172a; border: 1px solid #10b981; border-radius: 10px;
+            padding: 1rem 1.5rem; color: #f1f5f9; z-index: 100; text-align: center;
         }
+        #challenge-banner button { margin: 0.5rem 0.3rem 0; padding: 0.4rem 1rem; border-radius: 6px; cursor: pointer; border: none; font-weight: 600; }
+        #btn-accept { background: #10b981; color: #fff; }
+        #btn-decline { background: #ef4444; color: #fff; }
+
+        .board { display: grid; grid-template-columns: repeat(3, 100px); gap: 8px; margin: 1.5rem auto; width: fit-content; }
+        .cell {
+            width: 100px; height: 100px; background: #1e293b; border: 2px solid #334155;
+            border-radius: 8px; font-size: 2.5rem; font-weight: 600; cursor: pointer;
+            color: #f1f5f9; display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s;
+        }
+        .cell:hover:not(.taken) { background: #263348; }
+        .cell.taken { cursor: default; }
+        .cell.X { color: #10b981; }
+        .cell.O { color: #f59e0b; }
+
+        #game-status { font-size: 1.1rem; color: #94a3b8; margin: 0.5rem 0; }
+        #game-result { font-size: 1.4rem; font-weight: 600; color: #10b981; min-height: 2rem; }
+        #btn-back { margin-top: 1rem; padding: 0.5rem 1.5rem; background: #334155; color: #f1f5f9; border: none; border-radius: 6px; cursor: pointer; font-size: 1rem; }
+
+        body { background: linear-gradient(135deg, #0f172a, #1e293b); min-height: 100vh; color: #f1f5f9; font-family: 'Inter', sans-serif; padding: 2rem; }
+        h1 { color: #10b981; }
+        .subtitle { color: #94a3b8; }
+        #status-bar { color: #64748b; font-size: 0.9rem; margin-bottom: 1rem; }
+        a.lb-link { color: #10b981; text-decoration: none; font-size: 0.9rem; }
     </style>
 </head>
 <body>
-    <div>
-        <h1>Authentication Successful</h1>
-        <p>Welcome to your secure dashboard. (Phase 2 complete)</p>
-    </div>
+
+<div id="challenge-banner">
+    <div id="challenge-text"></div>
+    <button id="btn-accept">Accept</button>
+    <button id="btn-decline">Decline</button>
+</div>
+
+<div id="lobby-view" class="active">
+    <h1>Arena Lobby</h1>
+    <p class="subtitle">Click a player to challenge them.</p>
+    <a class="lb-link" href="/leaderboard.html">View Leaderboard</a>
+    <div id="status-bar">Connecting...</div>
+    <div class="user-grid" id="user-grid"></div>
+</div>
+
+<div id="game-view">
+    <h1>Tic-Tac-Toe</h1>
+    <p id="game-status"></p>
+    <div class="board" id="board"></div>
+    <div id="game-result"></div>
+    <button id="btn-back" style="display:none">Back to Lobby</button>
+</div>
+
+<script src="dashboard.js"></script>
 </body>
 </html>

@@ -61,6 +61,18 @@ def login_user(image_data: str, encodings_cache: dict, response: Response) -> di
 
     return {"message": "Login successful", "uid": matched_id}
 
+# p3 - dashboard needs to know its own uid on page load so it can filter itself out of the lobby and track turns in the game
+@router.get("/me")
+def me(request: Request):
+    from backend.session import get_session_uid
+    # read the session cookie set during login
+    token = request.cookies.get("sessiontoken")
+    # look up uid from in-memory session store
+    uid = get_session_uid(token) if token else None
+    if not uid:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return {"uid": uid}
+
 
 @router.post("/login")
 def login(request: Request, payload: LoginRequest, response: Response):

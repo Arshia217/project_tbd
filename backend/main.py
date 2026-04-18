@@ -11,6 +11,7 @@ db_images = get_all_profile_images()
 ENCODINGS_CACHE = build_encodings_cache(db_images)
 
 from backend.auth import router as auth_router
+from backend.game_ws import router as ws_router #p3
 
 app = FastAPI(title="Biometric Authentication Gateway")
 app.state.ENCODINGS_CACHE = ENCODINGS_CACHE
@@ -26,6 +27,7 @@ app.add_middleware(
 
 # API routes
 app.include_router(auth_router, prefix="/api")
+app.include_router(ws_router) #p3
 
 # Mount static frontend
 # Note: Since the static dir is mounted at /, "index.html" is automatically served if present.
@@ -47,8 +49,3 @@ def leaderboard():
     return getleaderboard()
 
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
-
-
-
-
-

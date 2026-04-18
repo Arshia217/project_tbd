@@ -10,6 +10,7 @@ pymongo = "*"
 mysql-connector-python = "*"
 python-dotenv = "*"
 face_recognition = "*"
+websockets = "*"
 
 [project.optional-dependencies]
 dev = [
