@@ -42,7 +42,15 @@ def check_user_exists(uid):
 def set_user_online(uid):
     conn = getconnection()
     cursor = conn.cursor()
-    query = "UPDATE users SET is_online = TRUE, status = 'online' WHERE uid = %s"
+    
+    query = """
+    UPDATE users 
+    SET is_online = TRUE, 
+    status = 'online',
+    last_login = CURRENT_TIMESTAMP
+    WHERE uid = %s
+    """
+
     cursor.execute(query, (uid,))
     conn.commit()
     cursor.close()
@@ -72,7 +80,8 @@ def set_user_offline(uid):
 
     query= """
     UPDATE users
-    SET is_online=FALSE, status='offline'
+    SET is_online=FALSE, 
+    status='offline'
     WHERE uid=%s
     """
 

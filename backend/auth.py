@@ -1,14 +1,14 @@
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response, Request
 from pydantic import BaseModel
 import sys
 import os
+import base64  # needed to decode image
 
 # Add root project path to import utilities and DB configurations
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from database_mongodb import get_all_profile_images
 from database_sql import check_user_exists, set_user_online
 from backend.session import create_session
 from utils.facial_recognition_module import find_closest_match
@@ -16,45 +16,56 @@ from utils.facial_recognition_module import find_closest_match
 router = APIRouter()
 
 class LoginRequest(BaseModel):
-    image_data: str  # Base64 string
+    image_data: str  # Base64 string from frontend
 
-@router.post("/login")
-def login(request: LoginRequest, response: Response):
-    """
-    Handles webcam login requests. Fetches profile images, compares the current feed, 
-    and issues a secure session token on success.
-    """
-    dbimages = get_all_profile_images()
-    
-    # Process login attempts through the black-box
-    logindata = request.image_data
-    
-    # Extract just the base64 part if it contains a data URI prefix
+
+def login_user(image_data: str, encodings_cache: dict, response: Response) -> dict:
+    # Step 1: clean incoming base64
+    logindata = image_data
+
+    # remove "data:image/jpeg;base64,..." if present
     if "," in logindata:
         logindata = logindata.split(",", 1)[1]
-        
-    matchedid = find_closest_match(logindata, dbimages)
-    
-    if not matchedid:
+
+    # Step 2: decode base64 → raw bytes (CRITICAL FIX)
+    try:
+        logindata = base64.b64decode(logindata)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid image data")
+
+    # Step 3: run facial recognition
+    matched_id = find_closest_match(logindata, encodings_cache)
+
+    if not matched_id:
         raise HTTPException(status_code=401, detail="Authentication failed. No match found.")
-        
-    # Cross-reference with MySQL to confirm user exists and is active
-    if not check_user_exists(matchedid):
-        raise HTTPException(status_code=401, detail="User verified but not found in relational database.")
-        
-    # Establish local secure session
-    sessiontoken = create_session(matchedid)
-    
-    # Update relational tracking stats
-    set_user_online(matchedid)
-    
-    # Set the session token in an HTTP-only cookie to prevent XSS exfiltration
+
+    # Step 4: verify user exists in MySQL
+    if not check_user_exists(matched_id):
+        raise HTTPException(status_code=401, detail="User verified but not found in database.")
+
+    # Step 5: create session
+    session_token = create_session(matched_id)
+
+    # Step 6: update user status
+    set_user_online(matched_id)
+
+    # Step 7: set secure cookie
     response.set_cookie(
         key="sessiontoken",
-        value=sessiontoken,
+        value=session_token,
         httponly=True,
-        max_age=86400, # 1 day duration
-        samesite="lax"
+        max_age=86400,  # 1 day
+        samesite="lax",
+        secure=False  # set True later if using HTTPS
     )
-    
-    return {"message": "Login successful", "uid": matchedid}
+
+    return {"message": "Login successful", "uid": matched_id}
+
+
+@router.post("/login")
+def login(request: Request, payload: LoginRequest, response: Response):
+    """
+    Handles webcam login requests using cached encodings.
+    """
+    cache = request.app.state.ENCODINGS_CACHE
+    return login_user(payload.image_data, cache, response)

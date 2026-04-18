@@ -1,9 +1,19 @@
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+
+# Database and Utilities for initial cache
+from database_mongodb import get_all_profile_images
+from utils.facial_recognition_module import build_encodings_cache
+
+# Build initial encodings cache ONCE at startup
+db_images = get_all_profile_images()
+ENCODINGS_CACHE = build_encodings_cache(db_images)
+
 from backend.auth import router as auth_router
 
 app = FastAPI(title="Biometric Authentication Gateway")
+app.state.ENCODINGS_CACHE = ENCODINGS_CACHE
 
 # Allow CORS if needed
 app.add_middleware(

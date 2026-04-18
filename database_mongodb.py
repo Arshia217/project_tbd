@@ -35,5 +35,5 @@ def get_all_profile_images():
         uid = doc.get("uid")
         imagebin = doc.get("image")
         if uid and imagebin:
-            dbimages[uid] = imagebin
+            dbimages[uid] = bytes(imagebin)
     return dbimages

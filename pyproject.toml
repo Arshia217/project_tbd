@@ -1,0 +1,22 @@
+[project]
+name = "iss-project"
+version = "0.1.0"
+requires-python = ">=3.10"
+
+[project.dependencies]
+fastapi = "*"
+uvicorn = "*"
+pymongo = "*"
+mysql-connector-python = "*"
+python-dotenv = "*"
+face_recognition = "*"
+
+[project.optional-dependencies]
+dev = [
+    "fastapi[standard]",
+    "uvicorn[standard]",
+    "pymongo",
+    "mysql-connector-python",
+    "python-dotenv",
+    "face_recognition",
+]   
