@@ -16,7 +16,6 @@ def getconnection():
 def insertuser(uid, name):
     conn = getconnection()
     cursor = conn.cursor()
-
     query = """
     INSERT INTO users (uid, name)
     VALUES (%s, %s)
@@ -42,7 +41,7 @@ def check_user_exists(uid):
 def set_user_online(uid):
     conn = getconnection()
     cursor = conn.cursor()
-    
+
     query = """
     UPDATE users 
     SET is_online = TRUE, 
