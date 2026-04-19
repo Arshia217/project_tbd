@@ -16,6 +16,7 @@ async function loadLeaderboard(){
                 <td>${player.games_played}</td>
                 <td>${player.games_won}</td>
                 <td>${player.games_lost}</td>
+                <td>${player.games_drawn}</td>
             </tr>
         `;
     });

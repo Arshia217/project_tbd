@@ -1,20 +1,37 @@
+from contextlib import asynccontextmanager #added
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
-
-# Database and Utilities for initial cache
+from fastapi.responses import RedirectResponse
 from database_mongodb import get_all_profile_images
 from utils.facial_recognition_module import build_encodings_cache
+from backend.auth import router as auth_router
+from backend.game_ws import router as ws_router
+from database_sql import getleaderboard
+
+# earlier code
+# Database and Utilities for initial cache
+# from database_mongodb import get_all_profile_images
+# from utils.facial_recognition_module import build_encodings_cache
 
 # Build initial encodings cache ONCE at startup
-db_images = get_all_profile_images()
-ENCODINGS_CACHE = build_encodings_cache(db_images)
+# db_images = get_all_profile_images()
+# ENCODINGS_CACHE = build_encodings_cache(db_images)
 
-from backend.auth import router as auth_router
-from backend.game_ws import router as ws_router #p3
+# from backend.auth import router as auth_router
+# from backend.game_ws import router as ws_router #p3
 
-app = FastAPI(title="Biometric Authentication Gateway")
-app.state.ENCODINGS_CACHE = ENCODINGS_CACHE
+# app = FastAPI(title="Biometric Authentication Gateway")
+# app.state.ENCODINGS_CACHE = ENCODINGS_CACHE
+
+#added code
+@asynccontextmanager
+async def lifespan(app):
+    db_images = get_all_profile_images()
+    app.state.ENCODINGS_CACHE = build_encodings_cache(db_images)
+    yield
+
+app = FastAPI(title="Biometric Authentication Gateway", lifespan=lifespan)
 
 # Allow CORS if needed
 app.add_middleware(
@@ -32,10 +49,7 @@ app.include_router(ws_router) #p3
 # Mount static frontend
 # Note: Since the static dir is mounted at /, "index.html" is automatically served if present.
 # In this case we have login.html in frontend. We'll map / -> login.html via redirect or default.
-
-from fastapi.responses import RedirectResponse
 #modified code for Path_4
-from database_sql import getleaderboard
 # from backend.game_state_res.disconnect import disconnect_case
 # from backend.game_state_res.game_manager import conclude
 

@@ -105,6 +105,7 @@ def initdb():
         games_played INT DEFAULT 0,
         games_won INT DEFAULT 0,
         games_lost INT DEFAULT 0,
+        games_drawn INT DEFAULT 0,
         last_login TIMESTAMP NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         status ENUM('offline', 'online', 'in_game') DEFAULT 'offline'
@@ -112,6 +113,13 @@ def initdb():
     """
 
     cursor.execute(query)
+    conn.commit()
+    
+    # Add games_drawn column if it doesn't exist (for existing tables)
+    alter_query = """
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS games_drawn INT DEFAULT 0;
+    """
+    cursor.execute(alter_query)
     conn.commit()
     
     # Create match history table
@@ -173,12 +181,14 @@ def update_user_stats(uid, elo, won=False, lost=False, draw=False):
                         elo_rating= %s,
                         games_played= games_played+1,
                         games_won= games_won+ %s,
-                        games_lost= games_lost+ %s
+                        games_lost= games_lost+ %s,
+                        games_drawn= games_drawn+ %s
                     WHERE uid=%s
                     """, (
                         elo,
                         1 if won else 0,
                         1 if lost else 0,
+                        1 if draw else 0,
                         uid
                     ))
                    
@@ -247,7 +257,8 @@ def getleaderboard():
         elo_rating,
         games_played,
         games_won,
-        games_lost
+        games_lost,
+        games_drawn
         FROM users
         ORDER BY elo_rating DESC
         """
