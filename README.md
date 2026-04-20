@@ -175,3 +175,60 @@ Get-NetTCPConnection -LocalPort 8000 | Select-Object -ExpandProperty OwningProce
 - Login always fails → empty encoding cache
 - No users → scraper didn’t run
 - `face_recognition_models` / `pkg_resources` errors → run `uv sync` (this repo pins `setuptools==70.3.0`)
+
+
+
+FOR PERSONAL USE:
+What the project “looks like” (what you should open)
+You have these UI pages in frontend/:
+
+Login: http://127.0.0.1:8000/login.html
+Dashboard / Lobby + Game: http://127.0.0.1:8000/dashboard.html
+Leaderboard: http://127.0.0.1:8000/leaderboard.html
+How to check it yourself (quick manual test)
+1) Start the server
+From repo root:
+
+uv sync
+uv run python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+You should see “Uvicorn running on http://127.0.0.1:8000”.
+
+2) Verify the server is serving the UI
+Open in your browser:
+
+http://127.0.0.1:8000/login.html (should load the webcam login UI)
+3) Login flow (biometric)
+Click whatever button starts webcam capture on login.html.
+When you submit, it calls POST /api/login.
+On first login attempt, the server builds the face encodings cache lazily (so the server starts fast). That first login may take a bit longer.
+4) Lobby + WebSockets
+After login, open:
+
+http://127.0.0.1:8000/dashboard.html
+What “working” looks like:
+
+You should see a live list/grid of online users.
+Opening dashboard in two different browsers (or normal + incognito) with two different users lets you test:
+Challenge → accept/decline
+Game starts in an isolated “room”
+Tic-tac-toe moves only work on your turn (server rejects cheating)
+Closing one browser mid-game triggers forfeit handling
+5) Leaderboard
+Open:
+
+http://127.0.0.1:8000/leaderboard.html It should show users sorted by Elo, and update after matches.
+Two very quick “is the backend alive?” checks (optional)
+In PowerShell:
+
+Invoke-WebRequest http://127.0.0.1:8000/login.html | Select-Object -ExpandProperty StatusCode
+Should output 200.
+
+If you tell me what happens when you open login.html (loads? webcam permission? any console error?), I’ll guide the next exact fix fast.
+
+
+
+Quick reminder (so you don’t get stuck later)
+Run: uv run python -m uvicorn main:app --reload
+Pages: http://127.0.0.1:8000/login.html, /dashboard.html, /leaderboard.html
+First login may take longer because the face encodings cache warms up on the first /api/login.
+If anything looks off in the UI (webcam permissions, lobby not updating, etc.), paste the browser console error or server log line and I’ll pinpoint it fast.
