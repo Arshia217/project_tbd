@@ -2,140 +2,139 @@
 # Introduction to Software Systems S26 
 ## Course Project: Identity-Verified Multiplayer Arena
 
-The assignment is available [here](https://cs6201.github.io/s26/assets/Project.pdf).
+Hey there! Welcome to my course project for Introduction to Software Systems S26. This project is a full-stack, real-time multiplayer Tic-Tac-Toe arena with a cool twist: it uses biometric facial recognition to log in!
 
-[This](https://hackmd.io/@iss-spring-2026/S1WBWzzoWe) is where you can ask questions about it, for which you will receive answers [here](https://hackmd.io/@iss-spring-2026/ryZ_WGzibx).
+I really enjoyed building this. It brings together data scraping, polyglot database persistence (tying together MySQL and MongoDB), real-time game state management with WebSockets, and an Elo-based ranking system. Below is a deep dive into how I built it, the logic behind my structural choices, and how you can run it yourself.
 
-Good luck, have fun!
+---
 
-# README For the Project
-The project demonstrates a full-stack real-time multiplayer web application with biometric authentication. It combines data harvesting and scraping, polygot database persistence, biometric facial recognition as login, real-time WebSocket gameplay along with an Elo-based ranking system.
+## The Logic Behind My Choices
 
-## Database Schemas
+When building this, I faced a few architectural design decisions. Here's a bit of insight into my thought process and why I went the routes I did:
 
-### 1. MySQL: Relational Metadata
+### Why I chose this specific stack / approach:
+I needed an architecture that could juggle standard CRUD operations with live, high-frequency gameplay data. I opted for **WebSockets** because I wanted the Tic-Tac-Toe game and the live lobby to feel snappy and genuinely "real-time" — polling a REST API every second just wouldn't give that true multiplayer arena feel. 
 
-    a. users table:
+### Why Polyglot Persistence (MySQL + MongoDB)?
+I split the database duties because different data needs different environments:
+*   **MySQL**: Perfect for structured data, tracking stats, updating the leaderboards, and mapping relationships (like a match history record pointing to two different user IDs).
+*   **MongoDB**: An obvious choice for storing the scraped profile pictures as raw binary data. Relational databases get incredibly bogged down if you dump thousands of raw images into them in a simple grid, so Mongo handles that heavy lifting for the facial recognition pipeline effortlessly.
 
-    We have added a few more columns then the minimum requirement-
+---
 
-        CREATE TABLE IF NOT EXISTS users (
-        uid VARCHAR(50) PRIMARY KEY,
-        name VARCHAR(100) NOT NULL,
-        elo_rating INT DEFAULT 1200,
-        is_online BOOLEAN DEFAULT FALSE,
-        games_played INT DEFAULT 0,
-        games_won INT DEFAULT 0,
-        games_lost INT DEFAULT 0,
-        games_drawn INT DEFAULT 0,
-        last_login TIMESTAMP NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        status ENUM('offline', 'online', 'in_game') DEFAULT 'offline'
-        );
+## Database Schemas & Logic
 
+Here are the exact schemas I designed. 
 
-    b. match_history table:
+### 1. MySQL: The Relational Backbone
 
-        CREATE TABLE IF NOT EXISTS match_history (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        player1_uid VARCHAR(50),
-        player2_uid VARCHAR(50),
-        winner_uid VARCHAR(50),
-        result VARCHAR(20),
-        player1_games_played INT DEFAULT 0,
-        player1_games_won INT DEFAULT 0,
-        player1_games_lost INT DEFAULT 0,
-        player2_games_played INT DEFAULT 0,
-        player2_games_won INT DEFAULT 0,
-        player2_games_lost INT DEFAULT 0,
-        played_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (player1_uid) REFERENCES users(uid),
-        FOREIGN KEY (player2_uid) REFERENCES users(uid),
-        FOREIGN KEY (winner_uid) REFERENCES users(uid)
-        );
+**Why I added extra SQL columns:**
+The original spec had a basic set of minimum requirements for the schemas, but I realized that to make a genuinely good arena platform, we need more in-depth stats! I went ahead and added extra columns like `games_played`, `games_won`, `games_lost`, `games_drawn`, `last_login`, and a `status` enum (`offline`, `online`, `in_game`). 
 
-    Initialisation:
-    Tables are created automatically when the scraper is run via initdb(). These need not be run manually.
+This extra data makes the live lobby and leaderboard way more dynamic. Players can see exactly who is available to play, who is currently stuck in a match, and can dive deeper into their own historical performance.
 
+**`users` table schema:**
+```sql
+CREATE TABLE IF NOT EXISTS users (
+    uid VARCHAR(50) PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    elo_rating INT DEFAULT 1200,
+    is_online BOOLEAN DEFAULT FALSE,
+    games_played INT DEFAULT 0,
+    games_won INT DEFAULT 0,
+    games_lost INT DEFAULT 0,
+    games_drawn INT DEFAULT 0,
+    last_login TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status ENUM('offline', 'online', 'in_game') DEFAULT 'offline'
+);
+```
 
-### 2. MongoDB:
+**`match_history` table schema:**
+```sql
+CREATE TABLE IF NOT EXISTS match_history (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    player1_uid VARCHAR(50),
+    player2_uid VARCHAR(50),
+    winner_uid VARCHAR(50),
+    result VARCHAR(20),
+    player1_games_played INT DEFAULT 0,
+    player1_games_won INT DEFAULT 0,
+    player1_games_lost INT DEFAULT 0,
+    player2_games_played INT DEFAULT 0,
+    player2_games_won INT DEFAULT 0,
+    player2_games_lost INT DEFAULT 0,
+    played_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (player1_uid) REFERENCES users(uid),
+    FOREIGN KEY (player2_uid) REFERENCES users(uid),
+    FOREIGN KEY (winner_uid) REFERENCES users(uid)
+);
+```
 
-    a. Database- game_assets
-    b. Collection- profile_images
-    c. Document format- { uid: <string>, image: <BSON Binary> }
+### 2. MongoDB: The Asset Store
 
+*   **Database:** `game_assets`
+*   **Collection:** `profile_images`
+*   **Document format:** `{ uid: <string>, image: <BSON Binary> }`
 
+---
 
-### 3. Environment Variables:
+## Init Instructions
 
-    Create a .env file in the project root with the following-
+To get the databases properly initialized and populated, you don't need to manually run the SQL creations. I've automated it so the setup is seamless!
 
+1.  **Configure Environment Details:** Create a `.env` file in the root directory. It should look like this:
+    ```env
+    MYSQL_HOST=localhost
+    MYSQL_USER=your_mysql_user
+    MYSQL_PASSWORD=your_mysql_password
+    MYSQL_DB=your_database_name
+    MONGO_URI=mongodb://localhost:27017
+    ```
 
-        MYSQL_HOST=localhost
-        MYSQL_USER=your_mysql_user
-        MYSQL_PASSWORD=your_mysql_password
-        MYSQL_DB=your_database_name
-        MONGO_URI=mongodb://localhost:27017
+2.  **Run the Scraper/Initializer:** This script will create the MySQL tables automatically via `initdb()`, parse `batch_data.csv`, scrape all the images, and populate both MySQL and MongoDB in one go.
+    ```bash
+    # Exact command to initialize the schemas and databases:
+    python scraper/scraper.py
+    ```
 
+*(I designed the initialization process this way so no one can try logging in before the initial student cohort is fully populated!)*
 
+---
 
-## Setup Instruction:
+## Exact Commands to Start the Server
 
-1. Install dependencies:
+1.  **Install the dependencies:**
+    ```bash
+    pip install fastapi uvicorn pymongo mysql-connector-python python-dotenv websockets python-multipart requests Pillow numpy face-recognition
+    ```
 
-        pip install fastapi uvicorn pymongo mysql-connector-python python-dotenv \
-            websockets python-multipart requests Pillow numpy face-recognition
-
-2. Configure environment by creating the .env file   similar to the above structure mentioned with MySQL and MongoDB credentials
-
-3. Run the Scraper to populate both databases with student profiles before anyone else can log in-
-    
-        python scraper/scraper.py
-
-    This will:
-
-    -> Create the MySQL tables via initdb()
-
-    -> Read batch_data.csv
-
-    -> Scrape profile images from each student's website
-
-    -> Insert metadata into MySQL and images into MongoDB
-
-
-4. Start the web server-
+2.  **Start the web server:**
+    ```bash
     uvicorn main:app --reload --port 8000
+    ```
 
-5. Open the application-
-http://127.0.0.1:8000/login.html
+3.  **Boot up the frontend:**
+    Just open the application in your browser: [http://127.0.0.1:8000/login.html](http://127.0.0.1:8000/login.html)
 
+---
 
-## Flow of the process:
-1. Login-
-The user position their face in front of the webcam and clicks "Scan Face". The system captures a frame, sends it to the backend, and runs facial recognition against stored profile images.
+## Assumptions Made
 
-2. Game Lobby-
-After login the user enters the live lobby showing all currently online players. The user can click any player card to send them a match challenge.
+While developing this, I had to make a few logical assumptions to keep the implementation clean and aligned with the requirements:
 
-3. The Game-
-If the challenged player accepts, both players enter a dedeicated Tic-Tac-Toe room. All the moves are validated server-side. The first to get 3 in a row wins.
+1.  **Profile Image Scraping:** I assumed each student's profile image is primarily accessible at `<website_url>/images/pfp.jpg`. If it throws a 404, my scraper tries common fallback paths (`.png`, `.jpeg`). 
+2.  **Incomplete Profiles:** If a student's profile image cannot be fetched at all (meaning no valid biometric image), my logic skips inserting them into MySQL completely. If there's no face to authenticate against, they can't log in anyway!
+3.  **Facial Recognition Tolerance:** The spec stated we need a confidence threshold of `0.7` for the facial recognition. I strictly reject any euclidian distance value above this.
+4.  **Elo K-Factor:** I implemented the Elo calculations utilizing a K-factor of `32`, as specified. This effectively caps the maximal point changes per match.
+5.  **Session Volatility:** Session tokens are stored in-memory (in the backend Python state) and disappear on a server restart. This means all active users are effectively logged out and must scan their faces again if the server resets.
+6.  **Draw Games in SQL:** For the `match_history` table, I allowed the `winner_uid` field to be `NULL` specifically to represent a drawn game. The table also records a player stat *snapshot* as they were right at the start of the match for historical tracking.
 
-4. Leaderboard-
-The user can view all players sorted by Elo Rating.
+---
 
+## The App Flow (How it all works)
 
-## Assumptions:
-
-
-1. Each student's profile image is accessible at <website_url>/images/pfp.jpg. The scraper also tries common fallback paths (.png, .jpeg) in case the primary path returns 404.
-
-2. Students whose profile images cannot be fetched are not inserted into MySQL and therefore cannot log in. 
-
-3. The facial recognition confidence threshold is 0.7 as specified. Values above this are rejected.
-
-4. The Elo K-factor is 32 as specified.
-
-5. Session tokens are stored in memory and reset on server restart. Users must log in again after a server restart.
-
-6. The winner_uid field in match_history is NULL for drawn games, which is permitted by the schema.
-match_history records player stats as they were at the start of the match (pre-match snapshot).
+1.  **Login:** You sit in front of the webcam, align your face, and hit "Scan Face". The frame is sent to the backend, where `face-recognition` checks it against the BSON images stored in MongoDB. If it's a match, you're in!
+2.  **The Lobby:** Once inside, you're taken to a live lobby showing exactly who is online and available. You can click on any player's card to shoot them a match challenge.
+3.  **The Game:** If they accept, you're both dropped into a dedicated Tic-Tac-Toe session over WebSockets. (All move validation happens server-side, preventing any client-side cheating or tampering.)
+4.  **Leaderboard:** Keep an eye on the side leaderboard to watch your Elo climb (or fall) after every match!
