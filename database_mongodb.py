@@ -41,8 +41,9 @@ def get_all_profile_images():
             uid = doc.get("uid")
             imagebin = doc.get("image")
             if uid and imagebin:
-                dbimages[uid] = bytes(imagebin)
+                dbimages[uid] = imagebin
         return dbimages
-    except Exception:
+    except Exception as e:
+        print(f"MongoDB error in get_all_profile_images: {e}")
         # Fail closed (empty image db) but allow the server to start.
         return {}

@@ -118,10 +118,13 @@ def initdb():
     
     # Add games_drawn column if it doesn't exist (for existing tables)
     alter_query = """
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS games_drawn INT DEFAULT 0;
+    ALTER TABLE users ADD COLUMN games_drawn INT DEFAULT 0;
     """
-    cursor.execute(alter_query)
-    conn.commit()
+    try:
+        cursor.execute(alter_query)
+        conn.commit()
+    except mysql.connector.Error as err:
+        pass # ignore duplicate column error
     
     # Create match history table
     history_table()

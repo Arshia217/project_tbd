@@ -17,11 +17,19 @@ TIMEOUT = 6.7 #move on after a certain time
 
 def fetchimage(url):
     #try to download the image from the given URL
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+    }
     try:
-        response = requests.get(url, timeout=TIMEOUT)
+        response = requests.get(url, headers=headers, timeout=TIMEOUT)
 
         if response.status_code == 200:
-            return response.content  #image bytes!
+            content_type = response.headers.get('Content-Type', '')
+            if content_type.startswith('image/'):
+                return response.content  #image bytes!
+            else:
+                print(f"warning! expected image but got '{content_type}' for {url}")
+                return None
 
         #the image just wasnt found lmao
         print(f"warning! {response.status_code} for {url}")
