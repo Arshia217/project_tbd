@@ -232,3 +232,10 @@ Run: uv run python -m uvicorn main:app --reload
 Pages: http://127.0.0.1:8000/login.html, /dashboard.html, /leaderboard.html
 First login may take longer because the face encodings cache warms up on the first /api/login.
 If anything looks off in the UI (webcam permissions, lobby not updating, etc.), paste the browser console error or server log line and I’ll pinpoint it fast.
+
+## Prompts-
+1. For overall reviewing and understanding- https://chatgpt.com/c/69e47f23-2974-83e8-b06b-378ac5a90436
+2. For implementing Phase-4 of the Project- https://chatgpt.com/c/69de32c0-f1d8-83e8-af63-9dcd7d16ded9
+3. General Debugging and Code Checking- https://claude.ai/chat/10251015-81b8-4743-bcb8-ffa87b8e49a4
+4. Overall Checking, testing and implementing the code- https://claude.ai/chat/47ac313a-c2ba-4cb3-8fae-1d2673e702fa
+5. https://chatgpt.com/share/69e68ca8-a358-8321-a660-0780498378ac
