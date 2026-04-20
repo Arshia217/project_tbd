@@ -12,7 +12,10 @@ dependencies = [
     "face-recognition",
     "numpy",
     "Pillow",
-    "websockets"
+    "websockets",
+    "requests>=2.33.1",
+    "python-multipart>=0.0.26",
+    "setuptools==70.3.0",
 ]
 
 [project.optional-dependencies]

@@ -2,10 +2,11 @@ import mysql.connector
 import os
 from dotenv import load_dotenv
 
-ENV_PATH = os.path.join(os.path.dirname(__file__), ".env")
-load_dotenv(dotenv_path=ENV_PATH)
+# Load env from repo root / current working directory.
+load_dotenv()
 
 def getconnection():
+    # Centralized connector so all queries use the same .env configuration.
     return mysql.connector.connect(
         host=os.getenv("MYSQL_HOST"),
         user=os.getenv("MYSQL_USER"),

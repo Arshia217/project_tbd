@@ -1,10 +1,8 @@
-from contextlib import asynccontextmanager #added
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
-from database_mongodb import get_all_profile_images
-from utils.facial_recognition_module import build_encodings_cache
 from backend.auth import router as auth_router
 from backend.game_ws import router as ws_router
 from database_sql import getleaderboard
@@ -27,8 +25,12 @@ from database_sql import getleaderboard
 #added code
 @asynccontextmanager
 async def lifespan(app):
-    db_images = get_all_profile_images()
-    app.state.ENCODINGS_CACHE = build_encodings_cache(db_images)
+    # `ENCODINGS_CACHE` is shared application state.
+    # We intentionally DON'T build encodings here because:
+    # - it may require MongoDB connectivity
+    # - it can take noticeable time (face encoding is CPU-heavy)
+    # Instead, the first `/api/login` call warms the cache.
+    app.state.ENCODINGS_CACHE = {}
     yield
 
 app = FastAPI(title="Biometric Authentication Gateway", lifespan=lifespan)

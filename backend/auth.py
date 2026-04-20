@@ -2,16 +2,21 @@ from fastapi import APIRouter, HTTPException, Response, Request
 from pydantic import BaseModel
 import sys
 import os
-import base64  # needed to decode image
+import base64  # frontend sends a Base64-encoded frame
 
-# Add root project path to import utilities and DB configurations
+# This repo is intentionally "flat" (e.g., `database_sql.py` is at repo root, not a package).
+# Adding the repo root to `sys.path` keeps imports stable when modules are executed by Uvicorn.
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from database_sql import check_user_exists, set_user_online
 from backend.session import create_session
-from utils.facial_recognition_module import find_closest_match
+from utils.facial_recognition_module import find_closest_match, build_encodings_cache
+from database_mongodb import get_all_profile_images
+import threading
+
+_cache_lock = threading.Lock()
 
 router = APIRouter()
 
@@ -20,36 +25,50 @@ class LoginRequest(BaseModel):
 
 
 def login_user(image_data: str, encodings_cache: dict, response: Response) -> dict:
-    # Step 1: clean incoming base64
+    # Accept either a raw Base64 string or a data-URL like:
+    #   data:image/jpeg;base64,<...>
     logindata = image_data
 
     # remove "data:image/jpeg;base64,..." if present
     if "," in logindata:
         logindata = logindata.split(",", 1)[1]
 
-    # Step 2: decode base64 → raw bytes (CRITICAL FIX)
+    # The black-box matcher accepts bytes or Base64, but decoding here guarantees consistent input
+    # (and avoids double-encoding issues if the frontend format changes).
     try:
         logindata = base64.b64decode(logindata)
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid image data")
 
-    # Step 3: run facial recognition
+    # Phase 2 requirement says "fetch all images and pass to the recognition module".
+    # Building encodings for all users can be expensive, so we do it lazily:
+    # - server starts fast
+    # - first login pays the warm-up cost
+    # A lock prevents multiple simultaneous logins from rebuilding the cache.
+    if not encodings_cache:
+        with _cache_lock:
+            # Double-check after acquiring lock
+            if not encodings_cache:
+                db_images = get_all_profile_images()
+                encodings_cache.update(build_encodings_cache(db_images))
+
+    # Step 4: run facial recognition
     matched_id = find_closest_match(logindata, encodings_cache)
 
     if not matched_id:
         raise HTTPException(status_code=401, detail="Authentication failed. No match found.")
 
-    # Step 4: verify user exists in MySQL
+    # Step 5: verify user exists in MySQL
     if not check_user_exists(matched_id):
         raise HTTPException(status_code=401, detail="User verified but not found in database.")
 
-    # Step 5: create session
+    # Step 6: create session
     session_token = create_session(matched_id)
 
-    # Step 6: update user status
+    # Step 7: update user status
     set_user_online(matched_id)
 
-    # Step 7: set secure cookie
+    # Step 8: set secure cookie
     response.set_cookie(
         key="sessiontoken",
         value=session_token,

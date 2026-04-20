@@ -21,7 +21,6 @@ Face Recognition: face-recognition library
 project-root/
 │
 ├── backend/
-│   ├── main.py
 │   ├── auth.py
 │   ├── session.py
 │   └── game_state_res/
@@ -38,6 +37,7 @@ project-root/
 │   ├── styles.css
 │   └── js files
 │
+├── main.py
 ├── database_sql.py
 ├── database_mongodb.py
 ├── batch_data.csv
@@ -73,6 +73,14 @@ Format:
 
 ## Setup
 
+### Prerequisites
+
+- **Python**: a working CPython install (this repo currently runs with Python 3.13 in `uv`, but if your machine can’t install `face-recognition` you may need Python 3.11).
+- **uv**: install `uv` and ensure `uv --version` works in your terminal.
+- **MySQL Server**: running locally and accessible with the credentials in `.env`.
+- **MongoDB Server**: running locally and accessible via `MONGO_URI`.
+- **Webcam**: required for biometric login in the browser.
+
 ### 1. Create `.env`
 
 MYSQL_HOST=localhost  
@@ -86,17 +94,25 @@ MONGO_URI=mongodb://localhost:27017
 
 ### 2. Install dependencies
 
-pip:
-pip install fastapi uvicorn pymongo mysql-connector-python python-dotenv requests pillow numpy face-recognition opencv-python
+**Recommended (uv):**
 
-OR uv:
-uv add fastapi uvicorn pymongo mysql-connector-python python-dotenv requests pillow numpy face-recognition opencv-python
+- `uv sync`
+
+If you’re adding dependencies manually, use `uv add ...` (the repo already pins `setuptools==70.3.0` to keep `face_recognition_models` working on Windows).
+
+**Alternative (pip):**
+
+- `pip install -r requirements.txt`
 
 ---
 
 ### 3. Initialize database + scrape data
 
-python scraper/pipeline.py
+From repo root:
+
+```bash
+uv run python scraper/pipeline.py
+```
 
 This will:
 - create MySQL tables
@@ -108,13 +124,27 @@ This will:
 
 ## Run the Server
 
-uvicorn backend.main:app --reload
+From repo root:
+
+- **PowerShell / Windows**
+
+```bash
+uv run python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+If port `8000` is already in use, free it with:
+
+```bash
+Get-NetTCPConnection -LocalPort 8000 | Select-Object -ExpandProperty OwningProcess | Sort-Object -Unique | ForEach-Object { Stop-Process -Id $_ -Force }
+```
 
 ---
 
 ## Open App
 
-http://127.0.0.1:8000/login.html
+- `http://127.0.0.1:8000/login.html`
+- `http://127.0.0.1:8000/dashboard.html`
+- `http://127.0.0.1:8000/leaderboard.html`
 
 ---
 
@@ -141,6 +171,7 @@ http://127.0.0.1:8000/login.html
 ## Common Issues
 
 - MySQL access denied → wrong credentials
-- MongoDB error → install dnspython
+- MongoDB connection errors → ensure MongoDB is running and `MONGO_URI` is correct
 - Login always fails → empty encoding cache
 - No users → scraper didn’t run
+- `face_recognition_models` / `pkg_resources` errors → run `uv sync` (this repo pins `setuptools==70.3.0`)
