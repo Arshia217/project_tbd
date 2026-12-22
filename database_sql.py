@@ -1,18 +1,50 @@
-import mysql.connector
 import os
+from pathlib import Path
+import mysql.connector
 from dotenv import load_dotenv
 
-# Load env from repo root / current working directory.
-load_dotenv()
+# Always load `.env` from repo root regardless of current working directory.
+ROOT_DIR = Path(__file__).resolve().parent
+load_dotenv(ROOT_DIR / ".env")
+
+
+def _get_mysql_config(include_db: bool = True) -> dict:
+    host = os.getenv("MYSQL_HOST")
+    user = os.getenv("MYSQL_USER")
+    password = os.getenv("MYSQL_PASSWORD")
+    database = os.getenv("MYSQL_DB")
+    port_raw = os.getenv("MYSQL_PORT", "3306")
+
+    missing = []
+    if not host:
+        missing.append("MYSQL_HOST")
+    if not user:
+        missing.append("MYSQL_USER")
+    if password is None:
+        missing.append("MYSQL_PASSWORD")
+    if include_db and not database:
+        missing.append("MYSQL_DB")
+
+    if missing:
+        raise RuntimeError(
+            f"Missing MySQL environment variable(s): {', '.join(missing)}. "
+            "Copy .env.example to .env and fill in your credentials."
+        )
+
+    config = {
+        "host": host,
+        "port": int(port_raw),
+        "user": user,
+        "password": password,
+    }
+    if include_db:
+        config["database"] = database
+    return config
+
 
 def getconnection():
     # Centralized connector so all queries use the same .env configuration.
-    return mysql.connector.connect(
-        host=os.getenv("MYSQL_HOST"),
-        user=os.getenv("MYSQL_USER"),
-        password=os.getenv("MYSQL_PASSWORD"),
-        database=os.getenv("MYSQL_DB")
-    )
+    return mysql.connector.connect(**_get_mysql_config(include_db=True))
 
 def insertuser(uid, name):
     conn = getconnection()
@@ -92,8 +124,60 @@ def set_user_offline(uid):
     cursor.close()
     conn.close()
 
+def reset_all_users_offline():
+    conn = getconnection()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE users SET is_online = FALSE, status = 'offline'")
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
+def get_users_by_uids(uids):
+    if not uids:
+        return {}
+    conn = getconnection()
+    cursor = conn.cursor(dictionary=True)
+    placeholders = ", ".join(["%s"] * len(uids))
+    cursor.execute(
+        f"SELECT uid, name, elo_rating, is_online, status FROM users WHERE uid IN ({placeholders})",
+        tuple(uids),
+    )
+    rows = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return {row["uid"]: row for row in rows}
+
+
+def check_db_health():
+    conn = getconnection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT 1")
+        cursor.fetchone()
+        cursor.close()
+        return True, "ok"
+    finally:
+        conn.close()
+
+
 #check initdb() and create history table
 def initdb():
+    db_name = os.getenv("MYSQL_DB")
+    if not db_name:
+        raise RuntimeError(
+            "Missing MySQL environment variable: MYSQL_DB. "
+            "Copy .env.example to .env and fill in your credentials."
+        )
+    # Create database first if it does not exist yet
+    safe_db_name = db_name.replace("`", "``")
+    admin_conn = mysql.connector.connect(**_get_mysql_config(include_db=False))
+    admin_cursor = admin_conn.cursor()
+    admin_cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{safe_db_name}`")
+    admin_conn.commit()
+    admin_cursor.close()
+    admin_conn.close()
+
     conn = getconnection()
     cursor = conn.cursor()
 
@@ -124,7 +208,9 @@ def initdb():
         cursor.execute(alter_query)
         conn.commit()
     except mysql.connector.Error as err:
-        pass # ignore duplicate column error
+        # 1060 = Duplicate column name
+        if err.errno != 1060:
+            raise
     
     # Create match history table
     history_table()

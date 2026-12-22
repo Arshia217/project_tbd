@@ -81,6 +81,8 @@ def findimg(base_url):
 
 
 def process(uid, name, base_url):
+    # strip trailing slashes so we don't produce double slashes like //images/pfp.jpg
+    base_url = base_url.rstrip("/")
     #add https if missing
     if not base_url.startswith("http://") and not base_url.startswith("https://"):
         base_url = "https://" + base_url

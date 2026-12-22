@@ -7,7 +7,7 @@
 
 body {
     background: linear-gradient(135deg, #0f172a, #1e293b);
-    height: 100vh;
+    min-height: 100vh;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -129,8 +129,25 @@ button:disabled {
     min-height: 100vh;
     display: flex;
     justify-content: center;
-    align-items: center;
+    align-items: flex-start;
     padding: 2rem;
+}
+
+.nav-links {
+    display: flex;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.nav-links a {
+    color: #10b981;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.nav-links a:hover {
+    text-decoration: underline;
 }
 
 .leaderboard-card {

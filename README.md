@@ -75,34 +75,62 @@ Format:
 
 ### Prerequisites
 
-- **Python**: a working CPython install (this repo currently runs with Python 3.13 in `uv`, but if your machine can’t install `face-recognition` you may need Python 3.11).
+- **Python**: Python 3.10–3.13 (Python 3.11 or 3.12 is easiest on Windows for `dlib`; this repo currently uses Python 3.13 with `uv`).
+- **C++ build tools & CMake** (required to compile `dlib` when no prebuilt wheel exists):
+  - **macOS**: `xcode-select --install` and `brew install cmake`
+  - **Windows**: Visual Studio Build Tools ("Desktop development with C++") and `cmake` on `PATH`
 - **uv**: install `uv` and ensure `uv --version` works in your terminal.
-- **MySQL Server**: running locally and accessible with the credentials in `.env`.
-- **MongoDB Server**: running locally and accessible via `MONGO_URI`.
-- **Webcam**: required for biometric login in the browser.
+- **MySQL Server**: running locally (default port `3306`) and accessible with credentials in `.env`.
+  - **macOS**: if installed via the official DMG, add `/usr/local/mysql/bin` to your `PATH` or start it from System Settings → MySQL. If using Homebrew: `brew services start mysql`.
+  - **Windows**: start the MySQL service from Services (`services.msc`).
+- **MongoDB Server**: running locally (default `mongodb://127.0.0.1:27017`) or a reachable MongoDB Atlas URI.
+  - **macOS (Homebrew)**: `brew tap mongodb/brew && brew install mongodb-community && brew services start mongodb-community`
+  - **Windows**: install MongoDB Community Server and ensure the MongoDB Windows service is running.
+- **Webcam**: required for biometric login in the browser (use `http://localhost:8000` or `http://127.0.0.1:8000`, or HTTPS for remote hosts).
 
 ### 1. Create `.env`
 
-MYSQL_HOST=localhost  
-MYSQL_USER=root  
-MYSQL_PASSWORD=your_password  
-MYSQL_DB=game_db  
+Copy `.env.example` to `.env` and fill in your credentials:
 
-MONGO_URI=mongodb://localhost:27017  
+- **macOS / Linux:**
+  ```bash
+  cp .env.example .env
+  ```
+- **Windows (PowerShell):**
+  ```powershell
+  Copy-Item .env.example .env
+  ```
+
+Variables in `.env`:
+
+```env
+MYSQL_HOST=127.0.0.1
+MYSQL_PORT=3306
+MYSQL_USER=root
+MYSQL_PASSWORD=your_password
+MYSQL_DB=game_db
+
+MONGO_URI=mongodb://127.0.0.1:27017
+MONGO_DB=game_assets
+```
 
 ---
 
 ### 2. Install dependencies
 
-**Recommended (uv):**
+**Recommended (`uv` — single cross-platform environment):**
 
-- `uv sync`
+```bash
+uv sync
+```
 
-If you’re adding dependencies manually, use `uv add ...` (the repo already pins `setuptools==70.3.0` to keep `face_recognition_models` working on Windows).
+Note: `pyproject.toml` and `requirements.txt` both pin `setuptools==70.3.0` because `face_recognition_models` depends on `pkg_resources`, which was removed in newer `setuptools` (`>=82`). Do **not** use a separate ad-hoc `fr_env` virtualenv.
 
-**Alternative (pip):**
+**Alternative (`pip`):**
 
-- `pip install -r requirements.txt`
+```bash
+pip install -r requirements.txt
+```
 
 ---
 
@@ -115,28 +143,40 @@ uv run python scraper/pipeline.py
 ```
 
 This will:
-- create MySQL tables
-- insert users
-- fetch images
-- store images in MongoDB
+- create the MySQL database (if missing) and tables (`users`, `match_history`)
+- insert users who have a discoverable profile image
+- store profile images in MongoDB (`game_assets.profile_images`)
+
+Optional check to verify MongoDB images can be face-encoded:
+
+```bash
+uv run python check_cache.py
+```
 
 ---
 
 ## Run the Server
 
-From repo root:
-
-- **PowerShell / Windows**
+From repo root (works on **macOS, Linux, and Windows**):
 
 ```bash
 uv run python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-If port `8000` is already in use, free it with:
+If port `8000` is already in use:
 
-```bash
-Get-NetTCPConnection -LocalPort 8000 | Select-Object -ExpandProperty OwningProcess | Sort-Object -Unique | ForEach-Object { Stop-Process -Id $_ -Force }
-```
+- **macOS / Linux:**
+  ```bash
+  lsof -ti :8000 | xargs kill -9
+  ```
+- **Windows (PowerShell):**
+  ```powershell
+  Get-NetTCPConnection -LocalPort 8000 | Select-Object -ExpandProperty OwningProcess | Sort-Object -Unique | ForEach-Object { Stop-Process -Id $_ -Force }
+  ```
+
+Health check endpoint:
+
+- `http://127.0.0.1:8000/api/health` (reports MySQL, MongoDB, and face encoding cache status)
 
 ---
 

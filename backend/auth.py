@@ -50,23 +50,43 @@ def login_user(image_data: str, encodings_cache: dict, response: Response) -> di
             # Double-check after acquiring lock
             if not encodings_cache:
                 db_images = get_all_profile_images()
+                if not db_images:
+                    raise HTTPException(
+                        status_code=503,
+                        detail="No profile images available. Check MongoDB connection and run scraper/pipeline.py.",
+                    )
                 encodings_cache.update(build_encodings_cache(db_images))
+                if not encodings_cache:
+                    raise HTTPException(
+                        status_code=503,
+                        detail="No valid face encodings could be built from MongoDB images.",
+                    )
 
     # Step 4: run facial recognition
     matched_id = find_closest_match(logindata, encodings_cache)
 
     if not matched_id:
-        raise HTTPException(status_code=401, detail="Authentication failed. No match found.")
+        raise HTTPException(status_code=401, detail="Authentication failed. No matching face found.")
 
     # Step 5: verify user exists in MySQL
-    if not check_user_exists(matched_id):
-        raise HTTPException(status_code=401, detail="User verified but not found in database.")
+    try:
+        user_exists = check_user_exists(matched_id)
+    except Exception as e:
+        print(f"MySQL error during login user check: {e}")
+        raise HTTPException(status_code=503, detail="Database unavailable. Check MySQL connection and .env.")
+
+    if not user_exists:
+        raise HTTPException(status_code=401, detail="User verified but not found in MySQL database.")
 
     # Step 6: create session
     session_token = create_session(matched_id)
 
     # Step 7: update user status
-    set_user_online(matched_id)
+    try:
+        set_user_online(matched_id)
+    except Exception as e:
+        print(f"MySQL error setting user online: {e}")
+        raise HTTPException(status_code=503, detail="Database unavailable while updating online status.")
 
     # Step 8: set secure cookie
     response.set_cookie(
